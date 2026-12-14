@@ -54,7 +54,7 @@ def _(mo):
 @app.cell
 def _(args):
     csv_dir = args.snakemake_dir
-    csv_files = list(csv_dir.glob("*.csv"))
+    csv_files = list(csv_dir.glob("density_plot_*.csv"))
     return (csv_files,)
 
 
@@ -195,48 +195,6 @@ def _(mo):
 @app.cell
 def _(formatted_table, m):
     formatted_table(m[(m.modality == "sar-and-optical") & (m.trained_on == "ruumi") & (m.orbit_direction == "descending")])
-    return
-
-
-@app.cell
-def _(mo):
-    mo.md(r"""
-    # New tables
-    ## Rothamsted, all orbits, sar-only and sar+opt
-    """)
-    return
-
-
-@app.cell
-def _(formatted_table, m):
-    _out_cols = ["modality", "dataset_split", "orbit_direction", "num_samples", "rmse", "mae", "r_squared", "correlation"]
-    _tabl_df = m[(m.trained_on == "rothamsted")]
-    _tabl_df = _tabl_df.sort_values(["modality", "dataset_split", "orbit_direction"])
-    print(_tabl_df[_out_cols].to_latex(float_format="%.2f"))
-    formatted_table(_tabl_df, out_cols=_out_cols)
-
-    return
-
-
-@app.cell
-def _(mo):
-    mo.md(r"""
-    ## Ruumi - SAR only, ascending, test + Rothamsted
-    """)
-    return
-
-
-@app.cell
-def _(formatted_table, m, out_cols):
-    _tabl_df = m[(m.modality == "only-sar") & (m.trained_on == "ruumi") & (m.orbit_direction == "ascending")]
-    print(_tabl_df[out_cols].to_latex(float_format="%.2f"))
-    formatted_table(_tabl_df)
-
-    return
-
-
-@app.cell
-def _():
     return
 
 
