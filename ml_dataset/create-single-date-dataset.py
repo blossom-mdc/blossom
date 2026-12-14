@@ -83,8 +83,9 @@ def _(args, gpd, pd):
     ts_swi = gpd.read_parquet(args.swi_input)
     ts_era5 = gpd.read_parquet(args.era5_input)
 
-    print(f"Advance biomass measurement time by 12 hours if it is at midngith to have it a noon instead.")
-    midnight_measurements = (ts_label.measurement_date.dt.hour != 0)
+    print(f"Advance biomass measurement time by 12 hours if it is at midnight to have it a noon instead.")
+    # just check the hour. no all times are between 8:00 and 20:00
+    midnight_measurements = (ts_label.measurement_date.dt.hour == 0)
     shifted_measurement_times = ts_label.measurement_date[midnight_measurements] + pd.Timedelta(hours=12)
     ts_label.measurement_date = ts_label.measurement_date.where(~midnight_measurements, other=shifted_measurement_times)
 
