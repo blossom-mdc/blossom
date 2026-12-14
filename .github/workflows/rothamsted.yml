@@ -31,7 +31,10 @@ jobs:
         working-directory: /blossom
         run: snakemake --cores 2 --snakefile /blossom/Snakefile all_rothamsted
 
+      - name: Pack outputs  # file names with quotes (hyperparameter json) are not allowed in artifacts
+        run: tar czf "$GITHUB_WORKSPACE/outputs-snakemake.tar.gz" -C /data outputs-snakemake
+
       - uses: actions/upload-artifact@v4
         with:
           name: outputs-snakemake
-          path: /data/outputs-snakemake
+          path: outputs-snakemake.tar.gz
