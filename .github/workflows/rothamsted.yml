@@ -2,6 +2,9 @@ name: rothamsted-workflow
 
 on:
   workflow_dispatch:
+  pull_request:
+  push:
+    branches: [main]
 
 env:
   ZENODO_RECORD: "25197312"  # https://doi.org/10.5281/zenodo.25197311
