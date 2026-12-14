@@ -274,7 +274,7 @@ rule paired_biomass_dataset_statistics:
 
 rule split_ruumi_s1_s2:
     input:
-        script = code_dir / "train_test_split" / "150_agrinet_ruumi_sar_optical_thomas_dataset" / "split.py",
+        script = code_dir / "train_test_split" / "ruumi" / "40_ruumi_sar_and_optical" / "split.py",
         dataset = output_dir / f"dataset-all-buffer10-paired-biomass-s1-s2-single-date-filtered.parquet",
         geojson_spatial_split_train = spatial_splits_dir / "training.geojson",
         geojson_spatial_split_val = spatial_splits_dir / "validation.geojson",
@@ -298,7 +298,7 @@ rule split_ruumi_s1_s2:
 
 rule split_ruumi_s1_only:
     input:
-        script = code_dir / "train_test_split" / "140_agrinet_ruumi_only_sar_thomas_dataset" / "split.py",
+        script = code_dir / "train_test_split" / "ruumi" / "30_ruumi_only_sar" / "split.py",
         dataset = output_dir / f"dataset-all-buffer10-paired-biomass-s1-single-date-filtered.parquet",        
         geojson_spatial_split_train = spatial_splits_dir / "training.geojson",
         geojson_spatial_split_val = spatial_splits_dir / "validation.geojson",
@@ -322,7 +322,7 @@ rule split_ruumi_s1_only:
 
 rule split_rothamsted_s1_only:
     input:
-        script = code_dir / "train_test_split" / "111_rothamsted_only_sar_thomas_dataset" / "split.py",
+        script = code_dir / "train_test_split" / "rothamsted" / "20_rothamsted_only_sar" / "split.py",
         dataset = output_dir / "dataset-rothamsted-paired-biomass-s1-single-date-filtered.parquet",
     output:
         train = output_dir / "train-rothamsted-s1.parquet",
@@ -339,7 +339,7 @@ rule split_rothamsted_s1_only:
 
 rule split_rothamsted_s1_s2:
     input:
-        script = code_dir / "train_test_split" / "112_rothamsted_sar_and_optical_thomas_dataset" / "split.py",
+        script = code_dir / "train_test_split" / "rothamsted" / "30_rothamsted_sar_and_optical" / "split.py",
         dataset = output_dir / "dataset-rothamsted-paired-biomass-s1-s2-single-date-filtered.parquet",
     output:
         train = output_dir / "train-rothamsted-s1-s2.parquet",
@@ -356,8 +356,8 @@ rule split_rothamsted_s1_s2:
 
 ####################################
 ## Machine learning
-#  * blossom/ml_workflows/92_roathmasted_distinguishing_orbits
-#  * blossom/ml_workflows/115_agrinet_ruumi_distinguishing_orbits
+#  * blossom/ml_workflows/rothamsted
+#  * blossom/ml_workflows/ruumi
 ####################################
 
 def get_ml_dataset_paths_rothamsted(wildcards):
@@ -373,7 +373,7 @@ rule ml_rothamsted:
     input:
         unpack(get_ml_dataset_paths_rothamsted), # adds train, val test paths
         code_dir / "ml_workflows" / "utils.py", # track it as input to rerun after changes
-        script = code_dir / "ml_workflows" / "92_roathmasted_distinguishing_orbits" / "{modality}" / "predict.py",
+        script = code_dir / "ml_workflows" / "rothamsted" / "{modality}" / "predict.py",
     output:
         output_dir / "ml_rothamsted/{modality}/output/results.csv",
     params:
@@ -382,7 +382,7 @@ rule ml_rothamsted:
             ),
     shell:
         """
-        cd ml_workflows/92_roathmasted_distinguishing_orbits/{wildcards.modality}
+        cd ml_workflows/rothamsted/{wildcards.modality}
         echo working directory: $(pwd)
         echo output_path: '{params.output_path}'
         echo {input}
@@ -409,7 +409,7 @@ rule ml_ruumi:
     input:
         unpack(get_ml_dataset_paths_ruumi), # get train, val, test paths
         code_dir / "ml_workflows" / "utils.py", # track it as input to rerun after changes
-        script = code_dir / "ml_workflows" / "115_agrinet_ruumi_distinguishing_orbits" / "{modality}" / "predict.py",
+        script = code_dir / "ml_workflows" / "ruumi" / "{modality}" / "predict.py",
         
     output:
         output_dir / "ml_ruumi/{modality}/output/results.csv",
@@ -419,7 +419,7 @@ rule ml_ruumi:
             ),
     shell:
         """
-        cd ml_workflows/115_agrinet_ruumi_distinguishing_orbits/{wildcards.modality}
+        cd ml_workflows/ruumi/{wildcards.modality}
         echo working directory: $(pwd)
         echo output_path: '{params.output_path}'
         python {input.script} \
