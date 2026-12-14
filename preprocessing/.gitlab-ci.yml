@@ -1,0 +1,12 @@
+pages_preprocessing:
+  stage: preprocessing_documentation
+  tags:
+    - blossom
+  script:
+    - cd ./docs
+    - $VENV_PATH/bin/poetry install
+    - eval $($VENV_PATH/bin/poetry env activate)
+    - PROJECT=preprocessing sphinx-build -M html ./preprocessing/ ../public/preprocessing/
+  artifacts:
+    paths:
+    - public

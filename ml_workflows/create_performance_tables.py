@@ -1,0 +1,244 @@
+import marimo
+
+__generated_with = "0.18.1"
+app = marimo.App(width="medium", auto_download=["html"])
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    # Automatically create the tables of the paper
+    ## Imports
+    """)
+    return
+
+
+@app.cell
+def _():
+    import marimo as mo
+    return (mo,)
+
+
+@app.cell
+def _():
+    import argparse
+    import pandas as pd
+    from pathlib import Path
+    return Path, argparse, pd
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Argument parsing
+    """)
+    return
+
+
+@app.cell
+def _(Path, argparse):
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--snakemake-dir", default=Path("/data/outputs-snakemake"), type=Path)
+    args = parser.parse_args()
+    return (args,)
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Data loading
+    """)
+    return
+
+
+@app.cell
+def _(args):
+    csv_dir = args.snakemake_dir
+    csv_files = list(csv_dir.glob("*.csv"))
+    return (csv_files,)
+
+
+@app.cell
+def _(csv_files, pd):
+    performances = list()
+    for csv_path in csv_files:
+        df = pd.read_csv(csv_path)
+        split_orbit_direction = df["dataset"].str.split("_", expand=True)
+        df["dataset_split"] = split_orbit_direction[0]
+        df["orbit_direction"] = split_orbit_direction[1]
+
+        # density_plot_rothamsted_training_all_dataset_10_only_sar.csv
+        assert csv_path.name.startswith("density_plot_")
+        filename_parts = csv_path.stem.split("_")    
+
+        if not filename_parts[3].startswith("train"):
+            assert filename_parts[3] == split_orbit_direction.iloc[0, 0], ("error", filename_parts[3], split_orbit_direction)
+        assert filename_parts[4] == split_orbit_direction.iloc[0, 1]
+
+        if "_".join(filename_parts[6:9]) == "10_only_sar":
+            modality = "only-sar"
+        elif "_".join(filename_parts[6:10]) == "20_sar_and_optical":
+            modality = "sar-and-optical"
+        else:
+            raise ValueError(csv_path)
+        df["trained_on"] = filename_parts[2]
+        df["modality"] = modality
+        df["csv_path"] = csv_path
+
+        performances.append(df)
+    m = pd.concat(performances)
+    m.head(3)
+    return df, m
+
+
+@app.cell
+def _(df, mo):
+    out_cols = ["dataset_split", "orbit_direction", "num_samples", "rmse", "mae", "r_squared", "correlation"]
+
+    def formatted_table(m: df, out_cols=out_cols):
+        col_formats = {
+            "rmse": "{:.0f}".format,
+            "mae": "{:.0f}".format,
+            "r_squared": "{:.2f}".format,
+            "correlation": "{:.2f}".format,
+        }
+
+        return mo.ui.table(m[out_cols].reset_index(drop=True),
+                           format_mapping=col_formats,selection=None)
+    return formatted_table, out_cols
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Table 2
+    rothamsted, SAR only, validation
+    """)
+    return
+
+
+@app.cell
+def _(formatted_table, m):
+    formatted_table(m[(m.modality == "only-sar") & (m.trained_on == "rothamsted") & (m.dataset_split == "validation")])
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Table 3
+    rothamsted, SAR+OPT, validation
+    """)
+    return
+
+
+@app.cell
+def _(formatted_table, m):
+    formatted_table(m[(m.modality == "sar-and-optical") & (m.trained_on == "rothamsted") & (m.dataset_split == "validation")])
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Table 4
+    ruumi, SAR only, validation
+    """)
+    return
+
+
+@app.cell
+def _(formatted_table, m):
+    formatted_table(m[(m.modality == "only-sar") & (m.trained_on == "ruumi") & (m.dataset_split == "validation")])
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Table 5
+    ruumi, SAR only, descending orbit
+    """)
+    return
+
+
+@app.cell
+def _(formatted_table, m):
+    formatted_table(m[(m.modality == "only-sar") & (m.trained_on == "ruumi") & (m.orbit_direction == "descending")])
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Table 6
+    SAR+OPT, validation, ruumi
+    """)
+    return
+
+
+@app.cell
+def _(formatted_table, m):
+    formatted_table(m[(m.modality == "sar-and-optical") & (m.trained_on == "ruumi") & (m.dataset_split == "validation")])
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Table 7
+    SAR+Opt, descending orbit, ruumi
+    """)
+    return
+
+
+@app.cell
+def _(formatted_table, m):
+    formatted_table(m[(m.modality == "sar-and-optical") & (m.trained_on == "ruumi") & (m.orbit_direction == "descending")])
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    # New tables
+    ## Rothamsted, all orbits, sar-only and sar+opt
+    """)
+    return
+
+
+@app.cell
+def _(formatted_table, m):
+    _out_cols = ["modality", "dataset_split", "orbit_direction", "num_samples", "rmse", "mae", "r_squared", "correlation"]
+    _tabl_df = m[(m.trained_on == "rothamsted")]
+    _tabl_df = _tabl_df.sort_values(["modality", "dataset_split", "orbit_direction"])
+    print(_tabl_df[_out_cols].to_latex(float_format="%.2f"))
+    formatted_table(_tabl_df, out_cols=_out_cols)
+
+    return
+
+
+@app.cell
+def _(mo):
+    mo.md(r"""
+    ## Ruumi - SAR only, ascending, test + Rothamsted
+    """)
+    return
+
+
+@app.cell
+def _(formatted_table, m, out_cols):
+    _tabl_df = m[(m.modality == "only-sar") & (m.trained_on == "ruumi") & (m.orbit_direction == "ascending")]
+    print(_tabl_df[out_cols].to_latex(float_format="%.2f"))
+    formatted_table(_tabl_df)
+
+    return
+
+
+@app.cell
+def _():
+    return
+
+
+if __name__ == "__main__":
+    app.run()
