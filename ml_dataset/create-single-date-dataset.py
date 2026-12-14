@@ -94,18 +94,30 @@ def _(args, gpd, pd):
 
 
 @app.cell
-def _(gpd, pd):
+def _(add_geometry_hash_column, gpd, pd):
     def merge_s1_with_soil_moisture(
         s1_df: gpd.GeoDataFrame, 
-        sm_df: gpd.GeoDataFrame
+        sm_df: gpd.GeoDataFrame,
+        tolerance: pd.Timedelta = pd.Timedelta("1D"),
     ) -> gpd.GeoDataFrame:
+        s1_df = add_geometry_hash_column(s1_df)
+        sm_df = add_geometry_hash_column(sm_df)
         s1_df.image_date = pd.to_datetime(s1_df.image_date, utc=True)
         sm_df.date = pd.to_datetime(sm_df.date, utc=True)
 
         s1_df = s1_df.sort_values("image_date")
-        sm_df = sm_df.sort_values("date")
-
-        s1_merged = pd.merge_asof(left=s1_df, right=sm_df, left_on="image_date", right_on="date", direction="nearest", suffixes=("", "_sm"))
+        sm_df = sm_df.drop(columns="geometry").sort_values("date")
+    
+        s1_merged = pd.merge_asof(
+            left=s1_df, 
+            right=sm_df, 
+            left_on="image_date", 
+            right_on="date", 
+            by="geometry_hash",
+            direction="nearest", 
+            tolerance=tolerance,
+        )
+        assert len(s1_merged) == len(s1_df), ("merge changed row count!", len(s1_merged), len(s1_df))
         s1_merged_cols = set(s1_merged.columns) - {"geometry_sm"}
         s1_merged = s1_merged[list(s1_merged_cols)]
         print(f"Merged S1 with SWI. shape changed from {s1_merged.shape} to {s1_df.shape}.")
@@ -120,13 +132,14 @@ def _(merge_s1_with_soil_moisture, ts_s1, ts_swi):
 
 
 @app.cell
-def _(gpd, pd):
+def _(add_geometry_hash_column, gpd, pd):
     def merge_labels_with_era5weather(
         labels_df: gpd.GeoDataFrame, 
-        era5_df: gpd.GeoDataFrame
+        era5_df: gpd.GeoDataFrame,
+        tolerance: pd.Timedelta = pd.Timedelta("1D"),
     ) -> gpd.GeoDataFrame:
-        # s1_df.image_date = pd.to_datetime(s1_df.image_date, utc=True)
-        # sm_df.date = pd.to_datetime(sm_df.date, utc=True)
+        labels_df = add_geometry_hash_column(labels_df)
+        era5_df = add_geometry_hash_column(era5_df).drop(columns="geometry")
 
         labels_df = labels_df.sort_values("measurement_date")
         era5_df = era5_df.sort_index()
@@ -135,8 +148,15 @@ def _(gpd, pd):
             era5_df.index = era5_df.index.tz_localize("utc")
             era5_df.index = era5_df.index.astype(labels_df.measurement_date.dtype)
 
-        labels_merged = pd.merge_asof(left=labels_df, right=era5_df, 
-                                      left_on="measurement_date", right_on="valid_time", direction="nearest", suffixes=("", "_era5"))
+        labels_merged = pd.merge_asof(
+            left=labels_df, 
+            right=era5_df, 
+            left_on="measurement_date", 
+            right_on="valid_time",
+            by="geometry_hash",
+            direction="nearest", 
+            tolerance=tolerance,
+        )
 
         labels_merged_cols = set(labels_merged.columns) - {"geometry_era5"}
         labels_merged = labels_merged[list(labels_merged_cols)]
