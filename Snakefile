@@ -506,6 +506,15 @@ rule all_ml:
         output_dir / "ml-performance-tables.html",
         output_dir / "rf_timeseries_plots_rothamsted.png",
 
+rule all_rothamsted:
+    # everything that works with the public Rothamsted data only (used by the GitHub Action)
+    input:
+        output_dir / "ml_rothamsted/10_only_sar/output/results.csv",
+        output_dir / "ml_rothamsted/20_sar_and_optical/output/results.csv",
+        output_dir / "rf_timeseries_plots_rothamsted.png",
+        output_dir / "relationship-analysis-rothamsted.html",
+        output_dir / "gaps-in-the-timeseries-rothamsted.html",
+
 rule all_splits:
     input:
         rules.split_rothamsted_s1_s2.output.train,

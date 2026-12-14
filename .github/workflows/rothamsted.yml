@@ -1,0 +1,34 @@
+name: rothamsted-workflow
+
+on:
+  workflow_dispatch:
+
+env:
+  ZENODO_RECORD: "25197312"  # https://doi.org/10.5281/zenodo.25197311
+
+jobs:
+  snakemake:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/blossom-mdc/blossom:0.3
+      options: --user root
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Link code and data to the paths the Snakefile expects
+        run: |
+          ln -s "$GITHUB_WORKSPACE" /blossom
+          mkdir -p /data/2025-12-17-outputs-snakemake-cluster /data/outputs-snakemake
+          for part in era5 labels-dem s1-s2_s1 s1-s2_s2 swi; do
+            curl -fL -o "/data/2025-12-17-outputs-snakemake-cluster/timeseries-rothamsted-$part.parquet" \
+              "https://zenodo.org/api/records/$ZENODO_RECORD/files/timeseries-rothamsted-$part.parquet/content"
+          done
+
+      - name: Run workflow
+        working-directory: /blossom
+        run: snakemake --cores 2 --snakefile /blossom/Snakefile all_rothamsted
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: outputs-snakemake
+          path: /data/outputs-snakemake
