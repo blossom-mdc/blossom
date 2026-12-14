@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+import shutil
 
 code_dir = Path("/blossom")
 data_dir = Path("/data")
@@ -425,9 +426,39 @@ rule ml_ruumi:
             --train-path {input.train} \
             --val-path {input.val} \
             --test-path {input.test} \
-            --rothamsted-full-path {input.rothamsted_full} \ 
+            --rothamsted-full-path {input.rothamsted_full} \
             --output_path {params.output_path}
         """
+
+ML_RUNS = [(dataset, modality) for dataset in ["ruumi", "rothamsted"] for modality in ["10_only_sar", "20_sar_and_optical"]]
+S1_ORBITS = ["all", "ascending", "descending"]
+
+rule ml_density_csvs_for_tables_temporary:
+    # TEMPORARY: rule should be removed, after the ML scripts write to correct locations
+    # copies the metric csvs of the ML scripts to the flat names that create_performance_tables.py expects
+    # S1-only runs try several hyperparameter settings; the one with the lowest validation RMSE per orbit is used.
+    input:
+        [output_dir / f"ml_{dataset}/{modality}/output/results.csv" for dataset, modality in ML_RUNS],
+    output:
+        [output_dir / f"density_plot_{dataset}_training_ascending_dataset_{modality}.csv" for dataset, modality in ML_RUNS],
+    run:
+        import pandas as pd
+
+        for dataset, modality in ML_RUNS:
+            run_dir = output_dir / f"ml_{dataset}/{modality}/output"
+            results = pd.read_csv(run_dir / "results.csv")
+            for orbit in S1_ORBITS:
+                if modality == "10_only_sar":
+                    trials = results[results["setting"].str.startswith(orbit + "_")]
+                    assert len(trials) > 0, ("no trials found", dataset, modality, orbit)
+                    hyperparameters = trials.loc[trials["rmse_val"].idxmin(), "setting"][len(orbit) + 1:]
+                for split in ["training", "validation", "test", "rothamsted"]:
+                    if modality == "10_only_sar":
+                        source = run_dir / split / f"density_plot_{orbit}_dataset_{hyperparameters}.csv"
+                    else:
+                        source = run_dir / f"density_plot_{split}_{orbit}_dataset.csv"
+                    if source.exists():  # rothamsted-trained runs have only training and validation
+                        shutil.copy(source, output_dir / f"density_plot_{dataset}_{split}_{orbit}_dataset_{modality}.csv")
 
 rule ml_model_performance_tables:
     input:
