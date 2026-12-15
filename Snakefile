@@ -460,6 +460,52 @@ rule ml_density_csvs_for_tables_temporary:
                     if source.exists():  # rothamsted-trained runs have only training and validation
                         shutil.copy(source, output_dir / f"density_plot_{dataset}_{split}_{orbit}_dataset_{modality}.csv")
 
+def copy_best_density_plots(run_dir: Path, orbit: str, splits: list[str]) -> None:
+    # S1-only runs try several hyperparameter settings; the one with the lowest validation RMSE is the best one
+    import pandas as pd
+
+    results = pd.read_csv(run_dir / "results.csv")
+    trials = results[results["setting"].str.startswith(orbit + "_")]
+    assert len(trials) > 0, ("no trials found", run_dir, orbit)
+    hyperparameters = trials.loc[trials["rmse_val"].idxmin(), "setting"][len(orbit) + 1 :]
+    for split in splits:
+        source = run_dir / split / f"density_plot_{orbit}_dataset_{hyperparameters}.png"
+        assert source.exists(), ("density plot of the best model missing", source)
+        short_name = "best" if len(splits) == 1 else f"{split}_best"
+        shutil.copy(source, run_dir / f"density_plot_{orbit}_dataset_{short_name}.png")
+
+rule best_density_plot_rothamsted:
+    # paper figure: density plot of the best SAR-only Rothamsted model (ascending orbit) on the validation set
+    input:
+        output_dir / "ml_rothamsted/10_only_sar/output/results.csv",
+    output:
+        output_dir / "ml_rothamsted/10_only_sar/output/density_plot_ascending_dataset_best.png",
+    run:
+        copy_best_density_plots(Path(input[0]).parent, "ascending", ["validation"])
+
+rule best_density_plot_rothamsted_sar_optical:
+    # paper figure: SAR+optical Rothamsted model (ascending orbit) on the validation set
+    # predict.py tries a single hyperparameter setting, so its plot is already the best one
+    input:
+        # the plot itself is an undeclared side output of ml_rothamsted, so depend on results.csv to trigger that rule
+        output_dir / "ml_rothamsted/20_sar_and_optical/output/results.csv",
+    output:
+        output_dir / "ml_rothamsted/20_sar_and_optical/output/density_plot_validation_ascending_dataset_best.png",
+    run:
+        shutil.copy(Path(input[0]).parent / "density_plot_validation_ascending_dataset.png", output[0])
+
+rule best_density_plots_ruumi:
+    # paper figure: density plots of the best SAR-only ruumi model (ascending orbit) on validation, test and Rothamsted
+    input:
+        output_dir / "ml_ruumi/10_only_sar/output/results.csv",
+    output:
+        expand(
+            output_dir / "ml_ruumi/10_only_sar/output/density_plot_ascending_dataset_{split}_best.png",
+            split=["validation", "test", "rothamsted"],
+        ),
+    run:
+        copy_best_density_plots(Path(input[0]).parent, "ascending", ["validation", "test", "rothamsted"])
+
 rule ml_model_performance_tables:
     input:
         output_dir / "density_plot_ruumi_training_ascending_dataset_10_only_sar.csv",
@@ -504,6 +550,9 @@ rule all_ml:
         output_dir / "ml_rothamsted/10_only_sar/output/results.csv",
         output_dir / "ml_rothamsted/20_sar_and_optical/output/results.csv",
         output_dir / "ml-performance-tables.html",
+        rules.best_density_plot_rothamsted.output,
+        rules.best_density_plot_rothamsted_sar_optical.output,
+        rules.best_density_plots_ruumi.output,
         output_dir / "rf_timeseries_plots_rothamsted.png",
 
 rule all_rothamsted:
@@ -511,9 +560,12 @@ rule all_rothamsted:
     input:
         output_dir / "ml_rothamsted/10_only_sar/output/results.csv",
         output_dir / "ml_rothamsted/20_sar_and_optical/output/results.csv",
+        rules.best_density_plot_rothamsted.output,
+        rules.best_density_plot_rothamsted_sar_optical.output,
         output_dir / "rf_timeseries_plots_rothamsted.png",
         output_dir / "relationship-analysis-rothamsted.html",
         output_dir / "gaps-in-the-timeseries-rothamsted.html",
+        output_dir / "dataset-rothamsted-paired-biomass-s2-single-date-filtered.parquet"
 
 rule all_splits:
     input:
