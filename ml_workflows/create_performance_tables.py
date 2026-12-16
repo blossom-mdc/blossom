@@ -87,13 +87,16 @@ def _(csv_files, pd):
 
         performances.append(df)
     m = pd.concat(performances)
+    # the 90 % prediction interval (5th to 95th percentile) is asymmetric; the paper reports half of its mean width
+    m["interval_half_width"] = m["interval_mean_width"] / 2
     m.head(3)
     return df, m
 
 
 @app.cell
 def _(df, mo):
-    out_cols = ["dataset_split", "orbit_direction", "num_samples", "rmse", "mae", "r_squared", "correlation"]
+    out_cols = ["dataset_split", "orbit_direction", "num_samples", "rmse", "mae", "r_squared", "correlation",
+                "interval_coverage", "interval_half_width"]
 
     def formatted_table(m: df, out_cols=out_cols):
         col_formats = {
@@ -101,6 +104,8 @@ def _(df, mo):
             "mae": "{:.0f}".format,
             "r_squared": "{:.2f}".format,
             "correlation": "{:.2f}".format,
+            "interval_coverage": "{:.2f}".format,
+            "interval_half_width": "{:.0f}".format,
         }
 
         return mo.ui.table(m[out_cols].reset_index(drop=True),
@@ -118,7 +123,8 @@ def _(mo):
 
 @app.cell
 def _(formatted_table, m):
-    _out_cols = ["modality", "dataset_split", "orbit_direction", "num_samples", "rmse", "mae", "r_squared", "correlation", ]
+    _out_cols = ["modality", "dataset_split", "orbit_direction", "num_samples", "rmse", "mae", "r_squared", "correlation",
+                 "interval_coverage", "interval_half_width"]
     _tabl_df = m[(m.trained_on == "rothamsted") & (m.dataset_split == "validation")]
     _tabl_df = _tabl_df.sort_values(["modality", "dataset_split", "orbit_direction"])
     print(_tabl_df[_out_cols].to_latex(float_format="%.2f"))
