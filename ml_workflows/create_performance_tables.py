@@ -127,7 +127,22 @@ def _(formatted_table, m):
                  "interval_coverage", "interval_half_width"]
     _tabl_df = m[(m.trained_on == "rothamsted") & (m.dataset_split == "validation")]
     _tabl_df = _tabl_df.sort_values(["modality", "dataset_split", "orbit_direction"])
-    print(_tabl_df[_out_cols].to_latex(float_format="%.2f"))
+    _modality_names = {"only-sar": "SAR-only", "sar-and-optical": "SAR+optical"}
+    _blocks = []
+    for _modality, _group in _tabl_df.groupby("modality", sort=True):
+        _rows = [
+            f"    {_modality_names[_modality]} & {r.orbit_direction} & {r.rmse:.0f} & {r.mae:.0f} & $\\pm${r.interval_half_width:.0f} & "
+            f"{r.r_squared:.2f} & {r.correlation:.2f} \\\\"
+            for r in _group.itertuples()
+        ]
+        _blocks.append("\n".join(_rows))
+    print(
+        "\\begin{tabular}{p{2cm} p{2.5cm} p{1.5cm} p{1.5cm} p{1.5cm} S S }\n"
+        "    \\toprule\n"
+        "    inputs & orbit direction & RMSE (\\kgperha) & MAE (\\kgperha) & "
+        "\\qty{90}{\\percent} PI (\\kgperha) & R² & $\\rho$ \\\\\n"
+        "    \\midrule\n" + "\n    \\midrule\n".join(_blocks) + "\n    \\bottomrule\n    \\end{tabular}"
+    )
     formatted_table(_tabl_df, out_cols=_out_cols)
     return
 
@@ -143,7 +158,18 @@ def _(mo):
 @app.cell
 def _(formatted_table, m, out_cols):
     _tabl_df = m[(m.modality == "only-sar") & (m.trained_on == "ruumi") & (m.orbit_direction == "ascending")]
-    print(_tabl_df[out_cols].to_latex(float_format="%.2f"))
+    _split_names = {"validation": "validation", "test": "test", "rothamsted": "Rothamsted"}
+    _rows = [
+        f"    {_split_names[r.dataset_split]} & {r.rmse:.0f} & {r.mae:.0f} & $\\pm${r.interval_half_width:.0f} & "
+        f"{r.r_squared:.2f} & {r.correlation:.2f} \\\\"
+        for r in _tabl_df.set_index("dataset_split").loc[list(_split_names)].reset_index().itertuples()
+    ]
+    print(
+        "\\begin{tabular}{p{2.2cm} p{1.5cm} p{1.5cm} p{1.5cm} S S }\n"
+        "    \\toprule\n"
+        "    dataset & RMSE (\\kgperha) & MAE (\\kgperha) & \\qty{90}{\\percent} PI (\\kgperha) & R² & $\\rho$ \\\\\n"
+        "    \\midrule\n" + "\n".join(_rows) + "\n    \\bottomrule\n    \\end{tabular}"
+    )
     formatted_table(_tabl_df)
     return
 
